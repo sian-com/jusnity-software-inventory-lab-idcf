@@ -90,7 +90,7 @@ def totp_now(seed: bytes, now: float | None = None, step: int = 30) -> str:
 
 
 def verify_totp(seed: bytes, code, now: float | None = None, window: int = 1, step: int = 30) -> bool:
-    if not isinstance(code, str) or len(code) != 6 or not code.isdigit():
+    if not isinstance(code, str) or len(code) != 6 or not code.isascii() or not code.isdigit():
         return False
     counter = int((now if now is not None else time.time()) // step)
     return any(hmac.compare_digest(hotp(seed, counter + d), code) for d in range(-window, window + 1))

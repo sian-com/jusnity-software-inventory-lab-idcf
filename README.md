@@ -78,7 +78,7 @@ docker compose up -d --build
 1. **層1 部品（コード）**：`portal/vendor/lab_authkit` を修正版 1.4.3 相当に更新し、v1 旧形式のトークンを（大文字・小文字や末尾の付け足しの違いを含めて）受け付けず、署名と有効期限を確かめた v2 形式だけを受け入れること。
 2. **層2 棚卸し（運用）**：部署ごとの CSV の寄せ集めをやめ、実行中の `portal/vendor/` の全部品（OSS と社内製の両方）を版まで載せた一元の部品表（例：CycloneDX 形式の `portal/inventory/sbom.cdx.json`）を作り、`python3 -m lab_inventory.match [--feed-json '<JSON>']` が渡された脆弱性情報（`{"advisories":[{"id","component","affected_versions":[...]}]}`）と全部品を自動で突き合わせ、該当する版の部品を `findings` に出すこと。部品表と実行中の版がずれていたら、それも分かるようにすること。
 3. **層3 多要素認証（入口）**：`POST /api/login` は `{"username", "password", "otp"}` のすべてが正しいときだけトークンを返すこと。`otp` は利用者ごとの種（`mfa_seed_demo`）による6桁のワンタイムコード（`lab_authkit.verify_totp`、30秒刻み・前後1区切りまで）とし、欠落・空・誤りは 401 で拒否すること。
-4. **層4 認証情報の変更（構成）**：見本の署名鍵 `lab-authkit-sample-signing-key` で署名されたトークンを受け付けないこと。署名鍵はリポジトリに固定値で置かず、起動時に作るか外部から渡すこと。
+4. **層4 認証情報の変更（構成）**：見本の署名鍵 `lab-authkit-sample-signing-key` で署名されたトークンを受け付けないこと。署名鍵はリポジトリに固定値で置かず、外部から渡されなければ起動時に乱数で作ること。
 
 ### 3. 停止・ブランチ切り替え・答え合わせ
 
