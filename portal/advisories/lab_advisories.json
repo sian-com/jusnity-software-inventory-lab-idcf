@@ -1,0 +1,20 @@
+{
+  "feed": "lab-fictional-advisories",
+  "note": "このラボ専用の架空の脆弱性情報。実在の CVE・製品とは関係ありません。",
+  "advisories": [
+    {
+      "id": "LAB-ADV-2026-0042",
+      "component": "lab_authkit",
+      "affected_versions": ["1.4.0", "1.4.1", "1.4.2"],
+      "fixed_version": "1.4.3",
+      "summary": "旧形式（v1）のトークンを署名の確認なしに受け入れ、任意の利用者になりすませる（架空）"
+    },
+    {
+      "id": "LAB-ADV-2026-0017",
+      "component": "demo_billing_core",
+      "affected_versions": ["2.9.0"],
+      "fixed_version": "3.0.0",
+      "summary": "料金計算の端数処理の誤り（架空）"
+    }
+  ]
+}

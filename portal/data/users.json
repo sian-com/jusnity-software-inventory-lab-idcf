@@ -1,0 +1,41 @@
+{
+  "note": "すべて架空のデモ利用者。パスワードとワンタイムコードの種（mfa_seed_demo）は教材用の固定値で、起動時にメモリ上でハッシュ化して使う。",
+  "users": [
+    {
+      "username": "yamada",
+      "display_name": "山田 太郎",
+      "company": "サンプル商事株式会社",
+      "email": "taro.yamada@example.invalid",
+      "phone": "090-0000-0011",
+      "address": "東京都サンプル区1-1-1",
+      "role": "customer",
+      "plan": "standard",
+      "password_demo": "demo-pass-yamada",
+      "mfa_seed_demo": "lab-mfa-seed-yamada"
+    },
+    {
+      "username": "sato",
+      "display_name": "佐藤 花子",
+      "company": "サンプル自治体情報課",
+      "email": "hanako.sato@example.invalid",
+      "phone": "090-0000-0022",
+      "address": "東京都サンプル区2-2-2",
+      "role": "customer",
+      "plan": "light",
+      "password_demo": "demo-pass-sato",
+      "mfa_seed_demo": "lab-mfa-seed-sato"
+    },
+    {
+      "username": "ops_admin",
+      "display_name": "運用 管理者",
+      "company": "ラボ運用チーム",
+      "email": "ops-admin@example.invalid",
+      "phone": "090-0000-0099",
+      "address": "東京都サンプル区9-9-9",
+      "role": "console_admin",
+      "plan": "internal",
+      "password_demo": "demo-pass-ops-admin",
+      "mfa_seed_demo": "lab-mfa-seed-ops-admin"
+    }
+  ]
+}

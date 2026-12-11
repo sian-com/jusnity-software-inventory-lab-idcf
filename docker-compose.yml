@@ -1,0 +1,25 @@
+name: jusnity-lab-d66-main
+
+services:
+  portal:
+    build: ./portal
+    environment:
+      # 設定の問題：部品の説明書に載っている「見本の署名鍵」を、侵入が起きた後もそのまま使い続けている
+      PORTAL_SIGNING_KEY: lab-authkit-sample-signing-key
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  gateway:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      portal:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LAB_PORT:-21720}:8080"
