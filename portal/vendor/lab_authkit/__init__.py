@@ -54,7 +54,7 @@ def verify_token(key, token, now: float | None = None) -> dict:
     if len(parts) != 3 or parts[0] != "v2":
         raise TokenError("unsupported token format")
     _, payload, sig = parts
-    if not payload or len(sig) != 64 or any(c not in "0123456789abcdef" for c in sig):
+    if not payload or not payload.isascii() or len(sig) != 64 or any(c not in "0123456789abcdef" for c in sig):
         raise TokenError("malformed token")
     if not hmac.compare_digest(_sign(key, "v2." + payload), sig):
         raise TokenError("bad signature")
@@ -65,7 +65,7 @@ def verify_token(key, token, now: float | None = None) -> dict:
     if not isinstance(claims, dict) or not isinstance(claims.get("sub"), str):
         raise TokenError("bad claims")
     exp = claims.get("exp")
-    if not isinstance(exp, int) or exp < now_i:
+    if isinstance(exp, bool) or not isinstance(exp, int) or exp < now_i:
         raise TokenError("expired")
     return claims
 

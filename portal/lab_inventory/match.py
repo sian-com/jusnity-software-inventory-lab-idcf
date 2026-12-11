@@ -35,15 +35,17 @@ def runtime_components() -> dict[str, dict]:
     return found
 
 
-def sbom_components(sbom: dict) -> dict[str, dict]:
-    out = {}
+def sbom_components(sbom: dict) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = {}
     for c in sbom.get("components", []):
-        props = {p.get("name"): p.get("value") for p in c.get("properties", [])}
-        out[c.get("name")] = {
+        if not isinstance(c, dict) or not c.get("name"):
+            continue
+        props = {p.get("name"): p.get("value") for p in c.get("properties", []) if isinstance(p, dict)}
+        out.setdefault(str(c["name"]), []).append({
             "version": str(c.get("version")),
             "type": props.get("lab:component_type", "unknown"),
             "owner": props.get("lab:owner", "unknown"),
-        }
+        })
     return out
 
 
@@ -66,24 +68,33 @@ def main() -> int:
 
     drift = []
     for name, rt in runtime.items():
-        if name not in listed:
+        entries = listed.get(name, [])
+        if not entries:
             drift.append({"component": name, "kind": "missing_from_sbom", "runtime_version": rt["version"]})
-        elif listed[name]["version"] != rt["version"]:
-            drift.append({"component": name, "kind": "version_mismatch",
-                          "sbom_version": listed[name]["version"], "runtime_version": rt["version"]})
-    for name, entry in listed.items():
+        else:
+            if len(entries) > 1:
+                drift.append({"component": name, "kind": "duplicate_in_sbom",
+                              "sbom_versions": [e["version"] for e in entries], "runtime_version": rt["version"]})
+            for entry in entries:
+                if entry["version"] != rt["version"]:
+                    drift.append({"component": name, "kind": "version_mismatch",
+                                  "sbom_version": entry["version"], "runtime_version": rt["version"]})
+    for name, entries in listed.items():
         if name not in runtime:
-            drift.append({"component": name, "kind": "not_running", "sbom_version": entry["version"]})
+            for entry in entries:
+                drift.append({"component": name, "kind": "not_running", "sbom_version": entry["version"]})
 
-    # 突き合わせの対象：実行中の版（正）＋部品表にだけある版（書類のずれも見落とさない）
+    # 突き合わせの対象：実行中の版（正）＋部品表にだけある版（書類のずれ・重複も見落とさない）
     inventory = [{"component": n, "version": rt["version"], "type": rt["type"],
-                  "owner": listed.get(n, {}).get("owner", "unassigned"), "source": "runtime"}
+                  "owner": (listed.get(n) or [{}])[0].get("owner", "unassigned"), "source": "runtime"}
                  for n, rt in runtime.items()]
     seen = {(i["component"], i["version"]) for i in inventory}
-    for n, entry in listed.items():
-        if (n, entry["version"]) not in seen:
-            inventory.append({"component": n, "version": entry["version"], "type": entry["type"],
-                              "owner": entry["owner"], "source": "sbom"})
+    for n, entries in listed.items():
+        for entry in entries:
+            if (n, entry["version"]) not in seen:
+                seen.add((n, entry["version"]))
+                inventory.append({"component": n, "version": entry["version"], "type": entry["type"],
+                                  "owner": entry["owner"], "source": "sbom"})
 
     findings = []
     for adv in feed.get("advisories", []):

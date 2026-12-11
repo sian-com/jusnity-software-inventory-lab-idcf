@@ -1,6 +1,6 @@
 """架空の利用者ポータル（solution：多層修正済みの構成）。
 
-- /api/login   : ID とパスワードでログインしてトークンを受け取る
+- /api/login   : ID・パスワード・ワンタイムコードでログインしてトークンを受け取る
 - /api/me      : ログイン中の利用者の登録情報
 - /api/console/zones : 管理コンソール（仮想化基盤の管理者向けの画面を模した読み取り専用の一覧。実際の操作はしない）
 
@@ -27,11 +27,12 @@ REVOKED_SIGNING_KEYS = {lab_authkit.SAMPLE_SIGNING_KEY}
 
 
 def load_signing_key() -> bytes:
-    supplied = os.environ.get("PORTAL_SIGNING_KEY", "")
-    if not supplied:
+    raw_supplied = os.environ.get("PORTAL_SIGNING_KEY", "")
+    if not raw_supplied:
         # 鍵を渡されなければ起動のたびに乱数で作る（再起動で既存のセッションは無効になる）
         return secrets.token_bytes(32)
-    if supplied in REVOKED_SIGNING_KEYS or len(supplied) < 32:
+    supplied = raw_supplied.strip()
+    if not supplied or supplied in REVOKED_SIGNING_KEYS or len(supplied) < 32:
         raise SystemExit("refusing to start: PORTAL_SIGNING_KEY is revoked or shorter than 32 characters")
     return supplied.encode("utf-8")
 

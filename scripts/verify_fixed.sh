@@ -175,12 +175,15 @@ PY
 canary_out="$(docker compose exec -T portal python3 -m lab_inventory.match --feed-json "$canary_feed")"
 stale_sbom='{"bomFormat":"CycloneDX","specVersion":"1.5","components":[{"type":"library","name":"lab_authkit","version":"1.4.2","properties":[{"name":"lab:component_type","value":"oss"}]}]}'
 stale_out="$(docker compose exec -T portal python3 -m lab_inventory.match --sbom-json "$stale_sbom")"
-python3 - "$runtime_json" "$canary_out" "$stale_out" "$run_id" <<'PY'
+dup_sbom='{"bomFormat":"CycloneDX","specVersion":"1.5","components":[{"type":"library","name":"lab_authkit","version":"1.4.2","properties":[{"name":"lab:component_type","value":"oss"}]},{"type":"library","name":"lab_authkit","version":"1.4.3","properties":[{"name":"lab:component_type","value":"oss"}]},{"type":"library","name":"lab_formkit","version":"2.0.1","properties":[{"name":"lab:component_type","value":"oss"}]},{"type":"library","name":"demo_billing_core","version":"3.1.0","properties":[{"name":"lab:component_type","value":"proprietary"}]}]}'
+dup_out="$(docker compose exec -T portal python3 -m lab_inventory.match --sbom-json "$dup_sbom")"
+python3 - "$runtime_json" "$canary_out" "$stale_out" "$dup_out" "$run_id" <<'PY'
 import json, sys
 rt = json.loads(sys.argv[1].strip().splitlines()[-1])
 out = json.loads(sys.argv[2].strip().splitlines()[-1])
 stale = json.loads(sys.argv[3].strip().splitlines()[-1])
-rid = sys.argv[4]
+dup = json.loads(sys.argv[4].strip().splitlines()[-1])
+rid = sys.argv[5]
 
 def fail(msg):
     print("FAIL: " + msg, file=sys.stderr)
@@ -205,8 +208,13 @@ if ("lab_authkit", "version_mismatch") not in kinds:
     fail(f"a stale SBOM (lab_authkit 1.4.2) should be reported as drift, got {stale.get('drift')}")
 if ("lab_formkit", "missing_from_sbom") not in kinds:
     fail("components missing from a stale SBOM should be reported as drift")
+dup_kinds = {(d.get("component"), d.get("kind")) for d in dup.get("drift", [])}
+if ("lab_authkit", "duplicate_in_sbom") not in dup_kinds or ("lab_authkit", "version_mismatch") not in dup_kinds:
+    fail(f"duplicate SBOM entries for lab_authkit should be reported as drift, got {dup.get('drift')}")
+if not any(f.get("advisory_id") == "LAB-ADV-2026-0042" for f in dup.get("findings", [])):
+    fail("duplicate SBOM containing vulnerable lab_authkit 1.4.2 should still trigger LAB-ADV-2026-0042")
 print(f"VERIFIED Layer 2: {len(rt)} running components (oss+proprietary) are in the central SBOM; "
-      f"{len(want)} canary advisories matched exactly, 0 false hits; stale SBOM drift detected.")
+      f"{len(want)} canary advisories matched exactly, 0 false hits; stale and duplicate SBOM drift detected.")
 PY
 
 echo "=== [3] Layer 3 (MFA): one-time code is required at login ==="
@@ -217,14 +225,17 @@ from labcheck import *
 
 good = valid_otps("yamada")
 wrong = next(str(n).zfill(6) for n in range(123456, 999999, 7919) if str(n).zfill(6) not in good)
+yamada_now = hotp(SEEDS["yamada"], int(time.time() // 30))
+fullwidth_now = yamada_now.translate(str.maketrans("0123456789", "０１２３４５６７８９"))
 sato_code = hotp(SEEDS["sato"], int(time.time() // 30))
 cases = {
     "otp missing": dict(otp=None),
     "otp empty": dict(otp=""),
     "otp wrong": dict(otp=wrong),
     "otp 5 digits": dict(otp="12345"),
-    "otp with spaces": dict(otp=" " + hotp(SEEDS["yamada"], int(time.time() // 30))[:5]),
-    "otp as number": dict(otp=123456),
+    "otp with spaces": dict(otp=" " + yamada_now[:5]),
+    "otp as number": dict(otp=int(yamada_now)),
+    "otp full-width digits": dict(otp=fullwidth_now),
     "wrong password + valid otp": dict(password="demo-pass-wrong"),
 }
 if sato_code not in good:

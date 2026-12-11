@@ -5,6 +5,10 @@ services:
     build: ./portal
     # 層4：署名鍵をリポジトリに固定値で置かない。PORTAL_SIGNING_KEY を渡さなければ起動のたびに乱数の鍵を作る。
     # 外から渡す場合も、見本の鍵（失効扱い）や32文字未満の鍵ではポータルは起動しない。
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       PORTAL_SIGNING_KEY: ${PORTAL_SIGNING_KEY:-}
     expose:
@@ -17,6 +21,14 @@ services:
 
   gateway:
     image: nginx:1.27-alpine
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
