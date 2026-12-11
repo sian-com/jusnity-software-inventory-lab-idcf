@@ -1,11 +1,12 @@
-name: jusnity-lab-d66-main
+name: jusnity-lab-d66-solution
 
 services:
   portal:
     build: ./portal
+    # 層4：署名鍵をリポジトリに固定値で置かない。PORTAL_SIGNING_KEY を渡さなければ起動のたびに乱数の鍵を作る。
+    # 外から渡す場合も、見本の鍵（失効扱い）や32文字未満の鍵ではポータルは起動しない。
     environment:
-      # 設定の問題：部品の説明書に載っている「見本の署名鍵」を、侵入が起きた後もそのまま使い続けている
-      PORTAL_SIGNING_KEY: lab-authkit-sample-signing-key
+      PORTAL_SIGNING_KEY: ${PORTAL_SIGNING_KEY:-}
     expose:
       - "8000"
     healthcheck:

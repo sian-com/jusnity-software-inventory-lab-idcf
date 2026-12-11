@@ -1,4 +1,4 @@
-"""架空の利用者ポータル（main：脆弱な構成）。
+"""架空の利用者ポータル（solution：多層修正済みの構成）。
 
 - /api/login   : ID とパスワードでログインしてトークンを受け取る
 - /api/me      : ログイン中の利用者の登録情報
@@ -19,10 +19,24 @@ import lab_authkit
 import lab_formkit
 
 SERVICE_ID = "jusnity-component-portal-lab"
-VARIANT = "vulnerable-main"
+VARIANT = "hardened-solution"
 BASE = Path(__file__).resolve().parent
 
-SIGNING_KEY = os.environ.get("PORTAL_SIGNING_KEY") or lab_authkit.SAMPLE_SIGNING_KEY
+# 層4：侵入前から使っていた鍵（部品の見本の鍵）は失効扱い。外から渡されても起動しない。
+REVOKED_SIGNING_KEYS = {lab_authkit.SAMPLE_SIGNING_KEY}
+
+
+def load_signing_key() -> bytes:
+    supplied = os.environ.get("PORTAL_SIGNING_KEY", "")
+    if not supplied:
+        # 鍵を渡されなければ起動のたびに乱数で作る（再起動で既存のセッションは無効になる）
+        return secrets.token_bytes(32)
+    if supplied in REVOKED_SIGNING_KEYS or len(supplied) < 32:
+        raise SystemExit("refusing to start: PORTAL_SIGNING_KEY is revoked or shorter than 32 characters")
+    return supplied.encode("utf-8")
+
+
+SIGNING_KEY = load_signing_key()
 
 ZONES = [
     {"zone": "zone-alpha", "vm_count": 12, "status": "running"},
@@ -50,7 +64,7 @@ def load_users() -> dict:
             "plan": u["plan"],
             "salt": salt,
             "pw_hash": _hash_password(u["password_demo"], salt),
-            # MFA の種は登録済みだが、ログインでは使われていない
+            # 層3：ログインのたびにワンタイムコードを確かめる
             "mfa_seed": u["mfa_seed_demo"].encode("utf-8"),
         }
     return users
@@ -129,9 +143,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(401, {"error": "invalid_credentials"})
         if not hmac.compare_digest(_hash_password(password, user["salt"]), user["pw_hash"]):
             return self._send(401, {"error": "invalid_credentials"})
-        # パスワードだけでログインが完了する（多要素認証は必須になっていない）
+        # 層3：パスワードが正しくても、6桁のワンタイムコードが正しくなければログインさせない
+        if not lab_authkit.verify_totp(user["mfa_seed"], body.get("otp")):
+            return self._send(401, {"error": "invalid_credentials"})
         token = lab_authkit.issue_token(SIGNING_KEY, user["username"])
-        return self._send(200, {"token": token, "mfa": "not_required"})
+        return self._send(200, {"token": token, "mfa": "verified"})
 
 
 if __name__ == "__main__":

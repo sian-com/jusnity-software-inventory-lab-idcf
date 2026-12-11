@@ -1,0 +1,46 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {"type": "application", "name": "lab-portal", "version": "2026.10.2"},
+    "properties": [
+      {"name": "lab:note", "value": "部署ごとの構成表をやめて一元管理する部品表（教材用）。portal/vendor/ の部品を種別を問わずすべて載せる。"}
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "lab_authkit",
+      "version": "1.4.3",
+      "purl": "pkg:generic/lab_authkit@1.4.3",
+      "properties": [
+        {"name": "lab:component_type", "value": "oss"},
+        {"name": "lab:owner", "value": "portal-dev"},
+        {"name": "lab:path", "value": "vendor/lab_authkit"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lab_formkit",
+      "version": "2.0.1",
+      "purl": "pkg:generic/lab_formkit@2.0.1",
+      "properties": [
+        {"name": "lab:component_type", "value": "oss"},
+        {"name": "lab:owner", "value": "portal-dev"},
+        {"name": "lab:path", "value": "vendor/lab_formkit"}
+      ]
+    },
+    {
+      "type": "library",
+      "name": "demo_billing_core",
+      "version": "3.1.0",
+      "purl": "pkg:generic/demo_billing_core@3.1.0",
+      "properties": [
+        {"name": "lab:component_type", "value": "proprietary"},
+        {"name": "lab:owner", "value": "billing"},
+        {"name": "lab:path", "value": "vendor/demo_billing_core"}
+      ]
+    }
+  ]
+}

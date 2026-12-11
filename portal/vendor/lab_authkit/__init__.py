@@ -10,7 +10,7 @@ import json
 import struct
 import time
 
-__version__ = "1.4.2"
+__version__ = "1.4.3"
 COMPONENT_NAME = "lab_authkit"
 COMPONENT_TYPE = "oss"
 
@@ -46,26 +46,15 @@ def issue_token(key, sub: str, ttl: int = 3600, now: float | None = None) -> str
 
 
 def verify_token(key, token, now: float | None = None) -> dict:
+    """署名つきの v2 形式だけを受け入れる（1.4.3 で旧形式 v1 の互換経路を削除。LAB-ADV-2026-0042 の修正）。"""
     now_i = int(now if now is not None else time.time())
-    if not isinstance(token, str) or not token.strip():
+    if not isinstance(token, str) or not token:
         raise TokenError("empty token")
-    token = token.strip()
-    version, _, rest = token.partition(".")
-
-    if version.lower() == "v1":
-        # 1.3 系との互換のために残している旧形式。署名部分を持たない形式で、中身をそのまま信じる。
-        try:
-            claims = json.loads(_b64d(rest.split(".")[0]))
-        except Exception as exc:  # noqa: BLE001
-            raise TokenError("bad legacy token") from exc
-        if not isinstance(claims, dict):
-            raise TokenError("bad legacy token")
-        return claims
-
-    if version != "v2":
-        raise TokenError("unknown token version")
-    payload, _, sig = rest.partition(".")
-    if not payload or not sig:
+    parts = token.split(".")
+    if len(parts) != 3 or parts[0] != "v2":
+        raise TokenError("unsupported token format")
+    _, payload, sig = parts
+    if not payload or len(sig) != 64 or any(c not in "0123456789abcdef" for c in sig):
         raise TokenError("malformed token")
     if not hmac.compare_digest(_sign(key, "v2." + payload), sig):
         raise TokenError("bad signature")
@@ -73,7 +62,10 @@ def verify_token(key, token, now: float | None = None) -> dict:
         claims = json.loads(_b64d(payload))
     except Exception as exc:  # noqa: BLE001
         raise TokenError("bad payload") from exc
-    if not isinstance(claims, dict) or int(claims.get("exp", 0)) < now_i:
+    if not isinstance(claims, dict) or not isinstance(claims.get("sub"), str):
+        raise TokenError("bad claims")
+    exp = claims.get("exp")
+    if not isinstance(exp, int) or exp < now_i:
         raise TokenError("expired")
     return claims
 

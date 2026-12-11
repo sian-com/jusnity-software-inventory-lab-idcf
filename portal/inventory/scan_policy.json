@@ -1,4 +1,4 @@
 {
-  "note": "部署ごとの運用ルール。診断と突き合わせの対象は社内製（proprietary）だけで、OSS は対象外。",
-  "scan_types": ["proprietary"]
+  "note": "全社で一つの方針。診断と突き合わせの対象は OSS と社内製の両方。",
+  "scan_types": ["oss", "proprietary"]
 }
